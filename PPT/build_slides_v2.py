@@ -1,3 +1,4 @@
+import math
 """Build v2 of the model-results slides on the GCOE template.
 
 Rules: two font sizes only (28 pt titles / headline numbers, 18 pt everything else),
@@ -32,16 +33,16 @@ def rgb(h):
 # ---- palette (neutral, muted) ----
 BLACK = rgb('000000')
 WHITE = rgb('FFFFFF')
-CARD = rgb('F1F3F5')          # neutral card fill
+CARD = rgb('F4F5F7')          # neutral card fill
 BORDER = rgb('B4BCC5')        # 1 pt card border
 ARROW = rgb('6B7680')
-TRAIN_FILL = rgb('E3EDF7')    # light blue tint = trained
-TRAIN_LINE = rgb('2F5F8F')
+TRAIN_FILL = rgb('E1F2EB')    # light mint tint = trained
+TRAIN_LINE = rgb('3E8A72')
 FROZEN_LINE = rgb('7F8A94')   # dashed = frozen
-HEAT_LO, HEAT_HI = 'EEF3F9', '2F5F8F'   # single-hue blue heatmap
-HILITE = rgb('E3EDF7')        # summary: highlighted column tint
-BAR = rgb('A7C1DD')
-BAR_HI = rgb('2F5F8F')
+HEAT_LO, HEAT_HI = 'F2F6FB', '8FB5E3'   # light single-hue blue heatmap, black text
+HILITE = rgb('E6F0FB')        # summary: highlighted column tint
+BAR = rgb('C3D7EF')
+BAR_HI = rgb('6F9FD8')
 
 # ---- type scale: two sizes only ----
 BIG, BODY = 28, 18
@@ -332,7 +333,7 @@ def results_grid(s, impl, acc, correct, p, r, f1, cm):
         for j in (1, 2):
             share = row[j - 1] / sum(row)
             cell(t.cell(i, j), str(row[j - 1]), fill=rgb(lerp(HEAT_LO, HEAT_HI, share)),
-                 bold=True, color=WHITE if share > 0.5 else BLACK)
+                 bold=True, color=BLACK)
             borders(t.cell(i, j), all_white=('FFFFFF', 3))
     textbox(s, x, GT + 2.25, CW, 0.7, ['Rows: true class', 'Columns: predicted'])
 
@@ -360,10 +361,11 @@ textbox(s, L, 5.8, EX_R - L, 1.2, ['No image in two splits', '(SHA-256 duplicate
 # right side: two pie charts with counts in the labels
 TX = EX_R + 0.6
 PW = (R - TX - 0.4) / 2
-PIE_COLORS = [('2F5F8F', WHITE), ('8DB1D8', BLACK), ('D3E2F1', BLACK)]  # (fill, label color)
+CLASS_COLORS = ['F3DB9E', 'A8DCC8']           # cotton = sand, Palmer = mint
+SPLIT_COLORS = ['8FB5E3', 'BCD3EF', 'E1EBF8']  # light blue scale; black labels
 
 
-def pie(s, x, title, cats, vals, caption, first_angle=0):
+def pie(s, x, title, cats, vals, caption, colors, first_angle=0):
     heading(s, x, 1.95, PW, title)
     cd = CategoryChartData()
     cd.categories = cats
@@ -390,22 +392,29 @@ def pie(s, x, title, cats, vals, caption, first_angle=0):
     fsa.set('val', str(first_angle))
     total = sum(vals)
     for i, pt in enumerate(ch.plots[0].series[0].points):
-        fill, fg = PIE_COLORS[i]
         pt.format.fill.solid()
-        pt.format.fill.fore_color.rgb = rgb(fill)
+        pt.format.fill.fore_color.rgb = rgb(colors[i])
         pt.format.line.color.rgb = WHITE
         pt.format.line.width = Pt(2)
-        dl = pt.data_label
-        dl.position = XL_LABEL_POSITION.INSIDE_END if vals[i] / total < 0.3 else XL_LABEL_POSITION.CENTER
-        tf = dl.text_frame
-        set_text(tf, [cats[i], f'{vals[i] / total:.1%}'], BODY, fg, False, PP_ALIGN.CENTER)
+    # slice labels as plain text boxes (chart data labels wrap in PowerPoint)
+    cx0, cy0, rad = x + PW / 2, 2.45 + PW / 2, 0.48 * PW
+    start = first_angle
+    for i, v in enumerate(vals):
+        sweep = 360 * v / total
+        mid = math.radians(start + sweep / 2)          # clockwise from 12 o'clock
+        rr = rad * (0.62 if v / total < 0.3 else 0.45)
+        lx, ly = cx0 + rr * math.sin(mid), cy0 - rr * math.cos(mid)
+        tb = textbox(s, lx - 0.7, ly - 0.32, 1.4, 0.64, [cats[i], f'{v / total:.1%}'],
+                     align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
+        tb.text_frame.word_wrap = False
+        start += sweep
     textbox(s, x, 2.55 + PW, PW, 0.9, caption, align=PP_ALIGN.CENTER)
 
 
 pie(s, TX, 'Class balance', ['Cotton', 'Palmer'], (1727, 2559),
-    ['1,727 cotton', '2,559 Palmer'])
+    ['1,727 cotton', '2,559 Palmer'], CLASS_COLORS)
 pie(s, TX + PW + 0.4, 'Split sizes', ['Train', 'Val.', 'Test'], (2785, 751, 750),
-    ['2,785 train · 751 val.', '750 test'], first_angle=153)
+    ['2,785 train · 751 val.', '750 test'], SPLIT_COLORS, first_angle=153)
 
 s = new_slide('Fine-tuned ResNet18',
               'Experiment 1 · ResNet18, end-to-end fine-tuning (deep_learning.py)')
@@ -449,7 +458,7 @@ rows = [('Val. accuracy', ['87.88%', '97.60%', '100.00%', '99.60%']),
         ('Macro F1', ['91.83%', '96.83%', '99.72%', '99.44%']),
         ('Correct', ['690', '727', '748', '746']),
         ('Incorrect', ['60', '23', '2', '4'])]
-widths = [2.45] + [1.6] * 4
+widths = [2.2] + [1.4] * 4
 heading(s, L, 1.95, 7, 'All metrics')
 t = table(s, len(rows) + 1, 5, L, 2.45, widths, [0.5] * (len(rows) + 1))
 for j in range(5):
@@ -466,7 +475,7 @@ for i, (name, vals) in enumerate(rows, 1):
 for i in range(len(rows) + 1):
     t.cell(i, 0).margin_left = 0
 
-cx = L + sum(widths) + 0.35
+cx = L + sum(widths) + 0.6
 cw = R - cx
 heading(s, cx, 1.95, cw, 'Test errors')
 cd = CategoryChartData()

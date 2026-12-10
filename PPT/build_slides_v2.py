@@ -294,7 +294,7 @@ def results_grid(s, impl, acc, correct, p, r, f1, cm):
     kw = 1.65
     t = table(s, len(impl), 2, COLX[0], GT + 0.5, [kw, CW - kw], [0.42] * len(impl))
     for i, (k, v) in enumerate(impl):
-        cell(t.cell(i, 0), k, bold=True, align=PP_ALIGN.LEFT)
+        cell(t.cell(i, 0), k, align=PP_ALIGN.LEFT)
         cell(t.cell(i, 1), v, align=PP_ALIGN.LEFT)
         t.cell(i, 0).margin_left = 0
         for j in (0, 1):
@@ -353,57 +353,91 @@ for r, cls in enumerate(('cotton', 'palmer')):
         s.shapes.add_picture(str(img), Inches(L + LABW + k * (IMG + IGAP)), Inches(y), Inches(IMG), Inches(IMG))
 EX_R = L + LABW + 3 * IMG + 2 * IGAP
 
-# class balance bar, same width as the example grid
-heading(s, L, 5.3, 5, 'Class balance')
-bw = EX_R - L
-cot = 1727 / 4286
-card(s, L, 5.8, bw * cot, 0.55, 'Cotton 40%', fill=rgb('3E5C78'), line=rgb('3E5C78'), bold_first=False)
-s.shapes[-1].text_frame.paragraphs[0].runs[0].font.color.rgb = WHITE
-card(s, L + bw * cot, 5.8, bw * (1 - cot), 0.55, 'Palmer 60%', fill=TRAIN_FILL, line=TRAIN_LINE, bold_first=False)
+# checks, under the examples
+heading(s, L, 5.3, EX_R - L, 'Checks')
+textbox(s, L, 5.8, EX_R - L, 1.2, ['No image in two splits', '(SHA-256 duplicate check)'])
 
-# split table
+# right side: two pie charts, then the split table
 TX = EX_R + 0.6
-heading(s, TX, 1.95, R - TX, 'Splits')
+PW = (R - TX - 0.4) / 2
+PIE_COLORS = [('3E5C78', WHITE), ('A9C4BD', BLACK), ('D3DAE2', BLACK)]  # (fill, label color)
+
+
+def pie(s, x, title, cats, vals, first_angle=0):
+    heading(s, x, 1.95, PW, title)
+    cd = CategoryChartData()
+    cd.categories = cats
+    cd.add_series(title, vals)
+    ch = s.shapes.add_chart(XL_CHART_TYPE.PIE, Inches(x), Inches(2.35), Inches(PW), Inches(2.85), cd).chart
+    ch.has_title = False
+    ch.has_legend = False
+    ch.font.size = Pt(BODY)
+    # let the pie fill the chart frame
+    plotArea = ch._chartSpace.find(qn('c:chart')).find(qn('c:plotArea'))
+    layout = plotArea.find(qn('c:layout'))
+    if layout is None:
+        layout = etree.SubElement(plotArea, qn('c:layout'))
+        plotArea.remove(layout)
+        plotArea.insert(0, layout)
+    ml = etree.SubElement(layout, qn('c:manualLayout'))
+    for tag_, val in (('c:layoutTarget', 'inner'), ('c:xMode', 'edge'), ('c:yMode', 'edge'),
+                      ('c:x', '0.02'), ('c:y', '0.02'), ('c:w', '0.96'), ('c:h', '0.96')):
+        etree.SubElement(ml, qn(tag_)).set('val', val)
+    pc = plotArea.find(qn('c:pieChart'))
+    fsa = pc.find(qn('c:firstSliceAng'))
+    if fsa is None:
+        fsa = etree.SubElement(pc, qn('c:firstSliceAng'))
+    fsa.set('val', str(first_angle))
+    total = sum(vals)
+    for i, pt in enumerate(ch.plots[0].series[0].points):
+        fill, fg = PIE_COLORS[i]
+        pt.format.fill.solid()
+        pt.format.fill.fore_color.rgb = rgb(fill)
+        pt.format.line.color.rgb = WHITE
+        pt.format.line.width = Pt(2)
+        dl = pt.data_label
+        dl.position = XL_LABEL_POSITION.INSIDE_END if vals[i] / total < 0.3 else XL_LABEL_POSITION.CENTER
+        tf = dl.text_frame
+        set_text(tf, [cats[i], f'{vals[i] / total:.1%}'], BODY, fg, False, PP_ALIGN.CENTER)
+
+
+pie(s, TX, 'Class balance', ['Cotton', 'Palmer'], (1727, 2559))
+pie(s, TX + PW + 0.4, 'Split sizes', ['Train', 'Val.', 'Test'], (2785, 751, 750), first_angle=153)
+
 swidths = [1.35, 1.75, 1.05, 1.05, 1.0]
 scale = (R - TX) / sum(swidths)
 swidths = [w * scale for w in swidths]
 srows = [('Split', 'Used for', 'Cotton', 'Palmer', 'Total'),
          ('Train', 'fitting', '1,127', '1,658', '2,785'),
-         ('Validation', 'selection', '300', '451', '751'),
+         ('Val.', 'selection', '300', '451', '751'),
          ('Test', 'final results', '300', '450', '750'),
          ('All', '', '1,727', '2,559', '4,286')]
-t = table(s, 5, 5, TX, 2.45, swidths, [0.5] * 5)
+t = table(s, 5, 5, TX, 5.35, swidths, [0.37] * 5)
 for i, row in enumerate(srows):
     for j, v in enumerate(row):
         cell(t.cell(i, j), v, bold=(i == 0 or i == 4), align=PP_ALIGN.LEFT if j < 2 else PP_ALIGN.RIGHT)
-        if i == 0:
-            borders(t.cell(i, j), bottom=('000000', 1.25))
-        elif i == 3:
+        if i in (0, 3):
             borders(t.cell(i, j), bottom=('000000', 1.25))
         else:
             borders(t.cell(i, j), bottom=('B4BCC5', 0.75) if i < 4 else None)
     t.cell(i, 0).margin_left = 0
     t.cell(i, 4).margin_right = 0
 
-heading(s, TX, 5.3, R - TX, 'Checks')
-textbox(s, TX, 5.8, R - TX, 1.2, ['No image in two splits (SHA-256 check)',
-                                   'Split ratio 65 / 17.5 / 17.5 %'], space_after=6)
-
-s = new_slide('Fine-tuned ResNet18: 2 of 750 test errors',
+s = new_slide('Fine-tuned ResNet18',
               'Experiment 1 · ResNet18, end-to-end fine-tuning (deep_learning.py)')
 resnet_diagram(s, frozen=False)
 results_grid(s, [('Trained', 'all layers'), ('Params', '11.2M'), ('Optimizer', 'AdamW, lr 3e-4'),
                  ('Epochs', '30, batch 32'), ('Selected', 'epoch 3')],
              '99.73%', 748, '99.78%', '99.67%', '99.72%', [[298, 2], [0, 450]])
 
-s = new_slide('Linear-probe ResNet18: 4 of 750 test errors',
+s = new_slide('Linear-probe ResNet18',
               'Experiment 2 · ResNet18, frozen backbone + trained linear head (linear_probe.py)')
 resnet_diagram(s, frozen=True)
 results_grid(s, [('Trained', 'FC head only'), ('Params', '1,026'), ('Optimizer', 'AdamW, lr 3e-4'),
                  ('Epochs', '30, batch 32'), ('Selected', 'epoch 28')],
              '99.47%', 746, '99.50%', '99.39%', '99.44%', [[297, 3], [1, 449]])
 
-s = new_slide('Raw-pixel KNN: 60 of 750 test errors',
+s = new_slide('Raw-pixel KNN',
               'Experiment 3 · K-nearest neighbors on raw pixels (knn.py)')
 pixel_diagram(s, [['Resize', '64 × 64'], ['Flatten', '12,288-d'], ['Normalize', 'L2 norm']],
               ['KNN', 'cosine distance', 'K = 1'])
@@ -411,7 +445,7 @@ results_grid(s, [('Trained', 'nothing'), ('Features', '12,288 pixels'), ('Distan
                  ('Searched', 'K = 1 … 15'), ('Selected', 'K = 1')],
              '92.00%', 690, '91.44%', '92.83%', '91.83%', [[291, 9], [51, 399]])
 
-s = new_slide('Logistic regression: 23 of 750 test errors',
+s = new_slide('Raw-pixel logistic regression',
               'Experiment 4 · logistic regression on raw pixels (logistic_regression.py)')
 pixel_diagram(s, [['Resize', '64 × 64'], ['Flatten', '12,288-d'], ['Z-score', 'train stats']],
               ['Logistic reg.', 'L2 penalty', 'C = 1e-5'])

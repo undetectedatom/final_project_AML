@@ -64,7 +64,9 @@ DS = PROJ / 'processed_dataset/train'
 COTTON_IMG = square_thumb(sorted((DS / 'cotton').glob('*.png'))[0], TMP / 'cotton.png')
 PALMER_IMG = square_thumb(sorted((DS / 'palmer').glob('*.png'))[0], TMP / 'palmer.png')
 
-prs = Presentation(TEMPLATE)
+# The GCOE template is not kept in the repo; the generated deck carries the same
+# masters and layouts, so it is used as the base when the template is absent.
+prs = Presentation(TEMPLATE if TEMPLATE.exists() else OUT)
 for sldId in list(prs.slides._sldIdLst):
     prs.part.drop_rel(sldId.rId)
     prs.slides._sldIdLst.remove(sldId)

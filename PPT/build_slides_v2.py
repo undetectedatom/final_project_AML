@@ -35,13 +35,13 @@ WHITE = rgb('FFFFFF')
 CARD = rgb('F1F3F5')          # neutral card fill
 BORDER = rgb('B4BCC5')        # 1 pt card border
 ARROW = rgb('6B7680')
-TRAIN_FILL = rgb('DDEAE6')    # muted sage tint = trained
-TRAIN_LINE = rgb('4F7F77')
+TRAIN_FILL = rgb('E3EDF7')    # light blue tint = trained
+TRAIN_LINE = rgb('2F5F8F')
 FROZEN_LINE = rgb('7F8A94')   # dashed = frozen
-HEAT_LO, HEAT_HI = 'EEF2F6', '3E5C78'   # single-hue slate heatmap
-HILITE = rgb('E4ECF3')        # summary: highlighted column tint
-BAR = rgb('9DB0C3')
-BAR_HI = rgb('3E5C78')
+HEAT_LO, HEAT_HI = 'EEF3F9', '2F5F8F'   # single-hue blue heatmap
+HILITE = rgb('E3EDF7')        # summary: highlighted column tint
+BAR = rgb('A7C1DD')
+BAR_HI = rgb('2F5F8F')
 
 # ---- type scale: two sizes only ----
 BIG, BODY = 28, 18
@@ -357,18 +357,18 @@ EX_R = L + LABW + 3 * IMG + 2 * IGAP
 heading(s, L, 5.3, EX_R - L, 'Checks')
 textbox(s, L, 5.8, EX_R - L, 1.2, ['No image in two splits', '(SHA-256 duplicate check)'])
 
-# right side: two pie charts, then the split table
+# right side: two pie charts with counts in the labels
 TX = EX_R + 0.6
 PW = (R - TX - 0.4) / 2
-PIE_COLORS = [('3E5C78', WHITE), ('A9C4BD', BLACK), ('D3DAE2', BLACK)]  # (fill, label color)
+PIE_COLORS = [('2F5F8F', WHITE), ('8DB1D8', BLACK), ('D3E2F1', BLACK)]  # (fill, label color)
 
 
-def pie(s, x, title, cats, vals, first_angle=0):
+def pie(s, x, title, cats, vals, caption, first_angle=0):
     heading(s, x, 1.95, PW, title)
     cd = CategoryChartData()
     cd.categories = cats
     cd.add_series(title, vals)
-    ch = s.shapes.add_chart(XL_CHART_TYPE.PIE, Inches(x), Inches(2.35), Inches(PW), Inches(2.85), cd).chart
+    ch = s.shapes.add_chart(XL_CHART_TYPE.PIE, Inches(x), Inches(2.45), Inches(PW), Inches(PW), cd).chart
     ch.has_title = False
     ch.has_legend = False
     ch.font.size = Pt(BODY)
@@ -399,29 +399,13 @@ def pie(s, x, title, cats, vals, first_angle=0):
         dl.position = XL_LABEL_POSITION.INSIDE_END if vals[i] / total < 0.3 else XL_LABEL_POSITION.CENTER
         tf = dl.text_frame
         set_text(tf, [cats[i], f'{vals[i] / total:.1%}'], BODY, fg, False, PP_ALIGN.CENTER)
+    textbox(s, x, 2.55 + PW, PW, 0.9, caption, align=PP_ALIGN.CENTER)
 
 
-pie(s, TX, 'Class balance', ['Cotton', 'Palmer'], (1727, 2559))
-pie(s, TX + PW + 0.4, 'Split sizes', ['Train', 'Val.', 'Test'], (2785, 751, 750), first_angle=153)
-
-swidths = [1.35, 1.75, 1.05, 1.05, 1.0]
-scale = (R - TX) / sum(swidths)
-swidths = [w * scale for w in swidths]
-srows = [('Split', 'Used for', 'Cotton', 'Palmer', 'Total'),
-         ('Train', 'fitting', '1,127', '1,658', '2,785'),
-         ('Val.', 'selection', '300', '451', '751'),
-         ('Test', 'final results', '300', '450', '750'),
-         ('All', '', '1,727', '2,559', '4,286')]
-t = table(s, 5, 5, TX, 5.35, swidths, [0.37] * 5)
-for i, row in enumerate(srows):
-    for j, v in enumerate(row):
-        cell(t.cell(i, j), v, bold=(i == 0 or i == 4), align=PP_ALIGN.LEFT if j < 2 else PP_ALIGN.RIGHT)
-        if i in (0, 3):
-            borders(t.cell(i, j), bottom=('000000', 1.25))
-        else:
-            borders(t.cell(i, j), bottom=('B4BCC5', 0.75) if i < 4 else None)
-    t.cell(i, 0).margin_left = 0
-    t.cell(i, 4).margin_right = 0
+pie(s, TX, 'Class balance', ['Cotton', 'Palmer'], (1727, 2559),
+    ['1,727 cotton', '2,559 Palmer'])
+pie(s, TX + PW + 0.4, 'Split sizes', ['Train', 'Val.', 'Test'], (2785, 751, 750),
+    ['2,785 train · 751 val.', '750 test'], first_angle=153)
 
 s = new_slide('Fine-tuned ResNet18',
               'Experiment 1 · ResNet18, end-to-end fine-tuning (deep_learning.py)')
@@ -458,14 +442,14 @@ s = new_slide('Test results of all four models (750 images)',
               'FT = fine-tuned · LP = linear probe · KNN and log. reg. use raw pixels')
 names = ['KNN', 'Log. reg.', 'ResNet FT', 'ResNet LP']
 BEST = 3  # column index of ResNet FT
-rows = [('Validation accuracy', ['87.88%', '97.60%', '100.00%', '99.60%']),
+rows = [('Val. accuracy', ['87.88%', '97.60%', '100.00%', '99.60%']),
         ('Test accuracy', ['92.00%', '96.93%', '99.73%', '99.47%']),
         ('Macro precision', ['91.44%', '96.55%', '99.78%', '99.50%']),
         ('Macro recall', ['92.83%', '97.17%', '99.67%', '99.39%']),
         ('Macro F1', ['91.83%', '96.83%', '99.72%', '99.44%']),
         ('Correct', ['690', '727', '748', '746']),
         ('Incorrect', ['60', '23', '2', '4'])]
-widths = [2.6] + [1.42] * 4
+widths = [2.45] + [1.6] * 4
 heading(s, L, 1.95, 7, 'All metrics')
 t = table(s, len(rows) + 1, 5, L, 2.45, widths, [0.5] * (len(rows) + 1))
 for j in range(5):
@@ -482,9 +466,9 @@ for i, (name, vals) in enumerate(rows, 1):
 for i in range(len(rows) + 1):
     t.cell(i, 0).margin_left = 0
 
-cx = L + sum(widths) + 0.5
+cx = L + sum(widths) + 0.35
 cw = R - cx
-heading(s, cx, 1.95, cw, 'Test errors (of 750)')
+heading(s, cx, 1.95, cw, 'Test errors')
 cd = CategoryChartData()
 cd.categories = names
 cd.add_series('Incorrect', (60, 23, 2, 4))

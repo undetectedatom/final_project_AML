@@ -280,19 +280,28 @@ def pixel_diagram(s, steps, model):
 # ---------------- bottom grid ----------------
 GT, GB = 4.15, 6.95
 GAP = 0.5
-CW = (R - L - 2 * GAP) / 3
-COLX = [L + i * (CW + GAP) for i in range(3)]
+CWS = [3.82, 3.55, R - L - 2 * GAP - 3.82 - 3.55]   # implementation | test results | confusion
+COLX = [L, L + CWS[0] + GAP, L + CWS[0] + CWS[1] + 2 * GAP]
 
 
 def results_grid(s, impl, acc, correct, p, r, f1, cm):
     for i in (1, 2):
         vline(s, COLX[i] - GAP / 2, GT, GB)
     # Implementation
+    # Implementation: same key/value table layout on every model slide
+    CW = CWS[0]
     heading(s, COLX[0], GT, CW, 'Implementation')
-    textbox(s, COLX[0], GT + 0.5, CW, 2.2, impl, space_after=6)
+    kw = 1.65
+    t = table(s, len(impl), 2, COLX[0], GT + 0.5, [kw, CW - kw], [0.42] * len(impl))
+    for i, (k, v) in enumerate(impl):
+        cell(t.cell(i, 0), k, bold=True, align=PP_ALIGN.LEFT)
+        cell(t.cell(i, 1), v, align=PP_ALIGN.LEFT)
+        t.cell(i, 0).margin_left = 0
+        for j in (0, 1):
+            borders(t.cell(i, j), top=('B4BCC5', 1) if i == 0 else None, bottom=('B4BCC5', 1))
     # Test results
-    x = COLX[1]
-    heading(s, x, GT, CW, 'Test results (750 images)')
+    x, CW = COLX[1], CWS[1]
+    heading(s, x, GT, CW, 'Test results')
     textbox(s, x, GT + 0.45, CW, 0.5, [[(acc, {'size': BIG, 'bold': True}), (f'  accuracy', {})]],
             anchor=MSO_ANCHOR.BOTTOM)
     textbox(s, x, GT + 1.0, CW, 0.35, f'{correct} of 750 correct')
@@ -305,10 +314,10 @@ def results_grid(s, impl, acc, correct, p, r, f1, cm):
         for j in (0, 1):
             borders(t.cell(i, j), top=('B4BCC5', 1) if i == 0 else None, bottom=('B4BCC5', 1))
     # Confusion matrix
-    x = COLX[2]
+    x, CW = COLX[2], CWS[2]
     heading(s, x, GT, CW, 'Confusion matrix')
-    first = CW - 2 * 1.3
-    t = table(s, 3, 3, x, GT + 0.5, [first, 1.3, 1.3], [0.45, 0.6, 0.6])
+    first = CW - 2 * 1.22
+    t = table(s, 3, 3, x, GT + 0.5, [first, 1.22, 1.22], [0.45, 0.6, 0.6])
     cell(t.cell(0, 0), '', align=PP_ALIGN.LEFT)
     t.cell(0, 0).margin_left = 0
     borders(t.cell(0, 0))
@@ -329,30 +338,85 @@ def results_grid(s, impl, acc, correct, p, r, f1, cm):
 
 
 # ================= slides =================
+# ---- dataset ----
+s = new_slide('Dataset: 4,286 cotton and Palmer weed crops',
+              'Individual plant crops (PNG, variable size) · identical splits for all four models')
+# examples: 3 crops per class from different source images
+heading(s, L, 1.95, 5, 'Examples')
+IMG, IGAP, LABW = 1.15, 0.1, 1.1
+for r, cls in enumerate(('cotton', 'palmer')):
+    files = sorted((DS / cls).glob('*.png'))
+    y = 2.45 + r * (IMG + 0.2)
+    textbox(s, L, y, LABW, IMG, cls.capitalize(), bold=True, anchor=MSO_ANCHOR.MIDDLE)
+    for k, idx in enumerate((0, len(files) // 3, 2 * len(files) // 3)):
+        img = square_thumb(files[idx], TMP / f'{cls}_{k}.png')
+        s.shapes.add_picture(str(img), Inches(L + LABW + k * (IMG + IGAP)), Inches(y), Inches(IMG), Inches(IMG))
+EX_R = L + LABW + 3 * IMG + 2 * IGAP
+
+# class balance bar, same width as the example grid
+heading(s, L, 5.3, 5, 'Class balance')
+bw = EX_R - L
+cot = 1727 / 4286
+card(s, L, 5.8, bw * cot, 0.55, 'Cotton 40%', fill=rgb('3E5C78'), line=rgb('3E5C78'), bold_first=False)
+s.shapes[-1].text_frame.paragraphs[0].runs[0].font.color.rgb = WHITE
+card(s, L + bw * cot, 5.8, bw * (1 - cot), 0.55, 'Palmer 60%', fill=TRAIN_FILL, line=TRAIN_LINE, bold_first=False)
+
+# split table
+TX = EX_R + 0.6
+heading(s, TX, 1.95, R - TX, 'Splits')
+swidths = [1.35, 1.75, 1.05, 1.05, 1.0]
+scale = (R - TX) / sum(swidths)
+swidths = [w * scale for w in swidths]
+srows = [('Split', 'Used for', 'Cotton', 'Palmer', 'Total'),
+         ('Train', 'fitting', '1,127', '1,658', '2,785'),
+         ('Validation', 'selection', '300', '451', '751'),
+         ('Test', 'final results', '300', '450', '750'),
+         ('All', '', '1,727', '2,559', '4,286')]
+t = table(s, 5, 5, TX, 2.45, swidths, [0.5] * 5)
+for i, row in enumerate(srows):
+    for j, v in enumerate(row):
+        cell(t.cell(i, j), v, bold=(i == 0 or i == 4), align=PP_ALIGN.LEFT if j < 2 else PP_ALIGN.RIGHT)
+        if i == 0:
+            borders(t.cell(i, j), bottom=('000000', 1.25))
+        elif i == 3:
+            borders(t.cell(i, j), bottom=('000000', 1.25))
+        else:
+            borders(t.cell(i, j), bottom=('B4BCC5', 0.75) if i < 4 else None)
+    t.cell(i, 0).margin_left = 0
+    t.cell(i, 4).margin_right = 0
+
+heading(s, TX, 5.3, R - TX, 'Checks')
+textbox(s, TX, 5.8, R - TX, 1.2, ['No image in two splits (SHA-256 check)',
+                                   'Split ratio 65 / 17.5 / 17.5 %'], space_after=6)
+
 s = new_slide('Fine-tuned ResNet18: 2 of 750 test errors',
               'Experiment 1 · ResNet18, end-to-end fine-tuning (deep_learning.py)')
 resnet_diagram(s, frozen=False)
-results_grid(s, ['All layers trained', 'AdamW, lr 3e-4, batch 32', '30 epochs', 'Best val. F1: epoch 3'],
+results_grid(s, [('Trained', 'all layers'), ('Params', '11.2M'), ('Optimizer', 'AdamW, lr 3e-4'),
+                 ('Epochs', '30, batch 32'), ('Selected', 'epoch 3')],
              '99.73%', 748, '99.78%', '99.67%', '99.72%', [[298, 2], [0, 450]])
 
 s = new_slide('Linear-probe ResNet18: 4 of 750 test errors',
               'Experiment 2 · ResNet18, frozen backbone + trained linear head (linear_probe.py)')
 resnet_diagram(s, frozen=True)
-results_grid(s, ['Only FC head trained', '1,026 trainable params', 'AdamW, lr 3e-4, batch 32', '30 epochs', 'Best val. F1: epoch 28'],
+results_grid(s, [('Trained', 'FC head only'), ('Params', '1,026'), ('Optimizer', 'AdamW, lr 3e-4'),
+                 ('Epochs', '30, batch 32'), ('Selected', 'epoch 28')],
              '99.47%', 746, '99.50%', '99.39%', '99.44%', [[297, 3], [1, 449]])
 
 s = new_slide('Raw-pixel KNN: 60 of 750 test errors',
               'Experiment 3 · K-nearest neighbors on raw pixels (knn.py)')
 pixel_diagram(s, [['Resize', '64 × 64'], ['Flatten', '12,288-d'], ['Normalize', 'L2 norm']],
               ['KNN', 'cosine distance', 'K = 1'])
-results_grid(s, ['K searched: 1–15', 'Best val. F1: K = 1', 'Stores 2,785 train images'],
+results_grid(s, [('Trained', 'nothing'), ('Features', '12,288 pixels'), ('Distance', 'cosine'),
+                 ('Searched', 'K = 1 … 15'), ('Selected', 'K = 1')],
              '92.00%', 690, '91.44%', '92.83%', '91.83%', [[291, 9], [51, 399]])
 
 s = new_slide('Logistic regression: 23 of 750 test errors',
               'Experiment 4 · logistic regression on raw pixels (logistic_regression.py)')
 pixel_diagram(s, [['Resize', '64 × 64'], ['Flatten', '12,288-d'], ['Z-score', 'train stats']],
               ['Logistic reg.', 'L2 penalty', 'C = 1e-5'])
-results_grid(s, ['C searched: 1e-6 to 1', 'Best val. F1: C = 1e-5', 'lbfgs, max_iter 5000'],
+results_grid(s, [('Trained', 'w, b (lbfgs)'), ('Features', '12,288 pixels'), ('Penalty', 'L2'),
+                 ('Searched', 'C = 1e-6 … 1'), ('Selected', 'C = 1e-5')],
              '96.93%', 727, '96.55%', '97.17%', '96.83%', [[295, 5], [18, 432]])
 
 # ---- summary ----

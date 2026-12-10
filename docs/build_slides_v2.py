@@ -21,8 +21,8 @@ from pptx.oxml.ns import qn
 from pptx.util import Inches, Pt
 
 PROJ = Path(__file__).resolve().parent.parent
-TEMPLATE = PROJ / 'PPT/GCOE-PowerPoint Template_2023.pptx'
-OUT = PROJ / 'PPT/model_results_slides_v2.pptx'
+TEMPLATE = PROJ / 'docs/GCOE-PowerPoint Template_2023.pptx'
+OUT = PROJ / 'docs/model_results_slides_v2.pptx'
 TMP = Path(tempfile.mkdtemp())
 
 
